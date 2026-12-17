@@ -7,54 +7,85 @@
 <title>خفايا | KHAFAYA</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0b0b0b;color:#eee;font-family:Arial,sans-serif}
-header{padding:25px;text-align:center;border-bottom:1px solid #8d702c}
-.logo{font-size:35px;color:#d5b45b;font-weight:bold;letter-spacing:2px}
+body{margin:0;background:#101010;color:#eee;font-family:Arial,sans-serif}
+header{text-align:center;padding:35px 15px;border-bottom:1px solid #a98535}
+h1{color:#d5ad55;font-size:38px;margin:0}
 header p{color:#aaa}
-main{max-width:720px;margin:35px auto;padding:15px}
-h2{color:#d5b45b}
-textarea{width:100%;height:130px;background:#171717;color:white;border:1px solid #725b2b;border-radius:12px;padding:15px;font-size:17px}
-button{background:#c5a34e;color:#111;border:0;padding:13px 22px;border-radius:9px;font-weight:bold;cursor:pointer;margin-top:12px}
-.post{background:#151515;border:1px solid #39301e;border-radius:13px;padding:18px;margin-top:18px}
-.post small{color:#c5a34e}
-.post p{line-height:1.9;white-space:pre-wrap}
-footer{text-align:center;color:#777;padding:30px}
+main{max-width:700px;margin:30px auto;padding:15px}
+.card{background:#1b1b1b;border:1px solid #393126;border-radius:14px;padding:20px;margin-bottom:20px}
+textarea{width:100%;min-height:120px;background:#111;color:white;border:1px solid #66532f;border-radius:10px;padding:14px;font-size:16px;resize:vertical}
+button{background:#c49a45;color:#111;border:0;border-radius:9px;padding:12px 22px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:12px}
+button:disabled{opacity:.5}
+.post{white-space:pre-wrap;line-height:1.8}
+.date{color:#888;font-size:12px;margin-top:12px}
+#status{color:#d5ad55;margin-top:12px}
 </style>
 </head>
 <body>
 <header>
-<div class="logo">خفايا</div>
-<div style="color:#c5a34e">KHAFAYA</div>
-<p>هنا يمكنك أن تقول ما لا تستطيع قوله.</p>
+<h1>خفايا</h1>
+<p>مساحة مجهولة لتقول ما لا تستطيع قوله</p>
 </header>
 <main>
-<h2>اكتب ما بداخلك...</h2>
-<textarea id="message" maxlength="5000" placeholder="اكتب اعترافك بكل صراحة..."></textarea>
-<br>
-<button onclick="publish()">انشر اعترافك</button>
-<h2>آخر الاعترافات</h2>
-<div id="posts"></div>
+<section class="card">
+<h3 style="color:#d5ad55">اكتب ما بداخلك...</h3>
+<textarea id="content" maxlength="3000" placeholder="اكتب اعترافك أو فضفض بما تشعر به..."></textarea>
+<button id="publish">انشر اعترافك</button>
+<div id="status"></div>
+</section>
+<section>
+<h3 style="color:#d5ad55">آخر الاعترافات</h3>
+<div id="posts">جارٍ تحميل الاعترافات...</div>
+</section>
 </main>
-<footer>خفايا | مساحة آمنة للكلمات المجهولة</footer>
-<script>
-function publish(){
-const input=document.getElementById('message');
-const value=input.value.trim();
-if(!value){alert('اكتب اعترافك أولاً');return}
-const post=document.createElement('div');
-post.className='post';
-const label=document.createElement('small');
-label.textContent='مجهول الهوية';
-const content=document.createElement('p');
-content.textContent=value;
-const like=document.createElement('button');
-let count=0;
-like.textContent='♡ إعجاب 0';
-like.onclick=()=>{count++;like.textContent='♥ إعجاب '+count};
-post.append(label,content,like);
-document.getElementById('posts').prepend(post);
-input.value='';
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://ceunkcbvttlgyvthqyhx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_HNGNgAgPhN6QIbuXvh287w_kDlg0ERg';
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const content = document.getElementById('content');
+const status = document.getElementById('status');
+const posts = document.getElementById('posts');
+const publish = document.getElementById('publish');
+
+async function loadPosts(){
+  posts.textContent = 'جارٍ تحميل الاعترافات...';
+  const {data,error} = await db.from('posts')
+    .select('id,content,created_at,likes_count')
+    .order('created_at',{ascending:false});
+  if(error){posts.textContent='تعذر تحميل الاعترافات.';return;}
+  posts.replaceChildren();
+  if(!data.length){posts.textContent='لا توجد اعترافات حتى الآن. كن أول من يكتب.';return;}
+  data.forEach(post=>{
+    const card=document.createElement('article');
+    card.className='card';
+    const text=document.createElement('div');
+    text.className='post';
+    text.textContent=post.content;
+    const date=document.createElement('div');
+    date.className='date';
+    date.textContent=post.created_at ? new Date(post.created_at).toLocaleString('ar') : '';
+    card.append(text,date);
+    posts.append(card);
+  });
 }
+
+publish.addEventListener('click',async()=>{
+  const value=content.value.trim();
+  if(!value){status.textContent='اكتب اعترافك أولاً.';return;}
+  publish.disabled=true;
+  status.textContent='جارٍ النشر...';
+  const {error}=await db.from('posts').insert({content:value});
+  publish.disabled=false;
+  if(error){status.textContent='لم يتم النشر. تأكد من إعدادات قاعدة البيانات.';return;}
+  content.value='';
+  status.textContent='تم نشر اعترافك بنجاح ❤️';
+  await loadPosts();
+});
+
+loadPosts();
 </script>
 </body>
 </html>
